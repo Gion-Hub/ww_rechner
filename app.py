@@ -31,7 +31,21 @@ from wwrechner.berechnung import (
     zirkulationsverlust_kwh,
 )
 from wwrechner.datenbank import gruppen_laden, nutzungen_laden, profil_laden, profilnamen_laden
-from wwrechner.diagramme import ladeverlauf_diagramm, speicher_einzeln, speicher_schema, tagesprofil_diagramm
+from wwrechner.diagramme import (
+    ladeverlauf_diagramm,
+    speicher_einzeln,
+    speicher_schema,
+    summenlinien_diagramm,
+    tagesprofil_diagramm,)
+
+from wwrechner.summenlinie import (
+    ladeanteile,
+    ladung_pro_stunde_kwh,
+    speicherbedarf_kwh,
+    speicherinhalt_kwh,
+    summenlinie,
+    zapfung_pro_stunde_kwh,)
+
 from wwrechner.ladung import ladung_auswerten, ladung_simulieren
 from wwrechner.tabellen import (
     AUSSTOSSZEIT_MIT_WARMHALTUNG,
@@ -318,6 +332,31 @@ with tab_fein:
     else:
         st.error(f"Erforderlich: {v_erf:.0f} l · Gewählt: {v_gewaehlt} l → Speicher zu klein, grösseren Typ wählen")
 
+
+    # --- Kontrolle mit dem Summenlinienverfahren ---
+    st.subheader("Kontrolle mit Summenlinie")
+    s1, s2 = st.columns([1, 3], gap="medium")
+    with s1:
+        ladestart = st.number_input("Start erste Ladung [Uhr]", min_value=0, max_value=23, value=4,
+                                    help="Die weiteren Ladungen folgen gleichmässig verteilt über den Tag")
+
+    zapfung = zapfung_pro_stunde_kwh(energie, q_gesamt, profil_laden(profil_name))
+    ladung = ladung_pro_stunde_kwh(q_gesamt, ladeanteile(ladezyklen, ladezeit, ladestart))
+    zapf_summe = summenlinie(zapfung)
+    lade_summe = summenlinie(ladung)
+    q_summenlinie = speicherbedarf_kwh(zapf_summe, lade_summe)
+    v_summenlinie = speichervolumen_erforderlich_l(q_summenlinie, t_warm, t_kalt, f_sto)
+
+    with s1:
+        st.metric("Speicherinhalt nötig", f"{q_summenlinie:.1f} kWh")
+        st.metric("Volumen nach Summenlinie", f"{v_summenlinie:.0f} l")
+        st.metric("Ladeleistung", f"{max(ladung):.1f} kW")
+        if speicher_genuegt(v_gewaehlt, v_summenlinie):
+            st.success(f"Gewählter Speicher {v_gewaehlt} l reicht über den ganzen Tag")
+        else:
+            st.warning(f"Gewählter Speicher {v_gewaehlt} l reicht nicht: Ladezeiten verschieben oder grösser wählen")
+    with s2:
+        st.pyplot(summenlinien_diagramm(zapf_summe, lade_summe, speicherinhalt_kwh(zapf_summe, lade_summe)))
 
 # =====================================================================
 # ④ Wärmeerzeugung und Ladeprinzip

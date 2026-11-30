@@ -111,3 +111,35 @@ def ladeverlauf_diagramm(verlauf, art, markierung=None):
     ax2.spines["top"].set_visible(False)
     fig.tight_layout()
     return fig
+
+
+
+# ---------------------------------------------------------------------
+# Summenlinienverfahren
+# ---------------------------------------------------------------------
+
+def summenlinien_diagramm(zapf_summe, lade_summe, inhalt):
+    """Oben: Zapf- und Ladesummenlinie. Unten: Speicherinhalt über den Tag."""
+    stunden = list(range(25))
+    lade_verschoben = [wert + inhalt[0] for wert in lade_summe]  # Ladelinie startet beim Inhalt um 0 Uhr
+
+    fig, (oben, unten) = plt.subplots(2, 1, figsize=(8, 5), sharex=True, gridspec_kw={"height_ratios": [2, 1]})
+    oben.plot(stunden, zapf_summe, color="#c4372b", lw=2, label="Zapfsummenlinie (Entnahme)")
+    oben.plot(stunden, lade_verschoben, color="#2160a8", lw=2, ls="--", label="Ladesummenlinie + Inhalt um 0 Uhr")
+    oben.fill_between(stunden, zapf_summe, lade_verschoben, color="#2160a8", alpha=0.12)
+    oben.set_ylabel("Wärme kumuliert [kWh]")
+    oben.set_title("Summenlinienverfahren")
+    oben.legend(loc="upper left", fontsize=8, frameon=False)
+
+    unten.plot(stunden, inhalt, color="#2f7d4f", lw=2)
+    unten.fill_between(stunden, inhalt, color="#2f7d4f", alpha=0.2)
+    unten.axhline(max(inhalt), color="#5b6670", ls=":", lw=1)
+    unten.set_ylabel("Speicherinhalt [kWh]")
+    unten.set_xlabel("Uhrzeit [h]")
+    unten.set_xticks(range(0, 25, 2))
+
+    for ax in (oben, unten):
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(alpha=0.3)
+    fig.tight_layout()
+    return fig
