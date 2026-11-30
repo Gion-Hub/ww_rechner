@@ -30,7 +30,7 @@ from wwrechner.berechnung import (
     wirkungsgrad_holz,
     zirkulationsverlust_kwh,
 )
-from wwrechner.datenbank import gruppen_laden, nutzungen_laden
+from wwrechner.datenbank import gruppen_laden, nutzungen_laden, profil_laden, profilnamen_laden
 from wwrechner.diagramme import ladeverlauf_diagramm, speicher_einzeln, speicher_schema, tagesprofil_diagramm
 from wwrechner.ladung import ladung_auswerten, ladung_simulieren
 from wwrechner.tabellen import (
@@ -40,7 +40,6 @@ from wwrechner.tabellen import (
     DURCHFLUSS_ARMATUR,
     ETA_HOLZ_WW,
     F_STO,
-    PROFIL_WOHNEN,
     PUMPE,
     STANDARD_SPITZE_L,
     T_KALTWASSER,
@@ -101,6 +100,9 @@ with tab_bedarf:
             personen = anzahl_be
         else:
             personen = st.number_input("Anzahl Personen", min_value=1, max_value=5000, value=8)
+
+        profilnamen = profilnamen_laden()
+        profil_name = st.selectbox("Tagesprofil", profilnamen, index=profilnamen.index(nutzung["profil"]))
     with ergebnis:
         st.subheader("Temperaturen")
         t_warm = st.number_input("Warmwassertemperatur [°C]", min_value=40, max_value=80, value=T_WARMWASSER)
@@ -108,7 +110,7 @@ with tab_bedarf:
 
     bedarf = bedarf_mit_streuung(nutzung["vw_l"], nutzung["sigma_v"], anzahl_be)
     energie = waermebedarf_kwh(bedarf, t_warm, t_kalt)
-    stunden_liter = verbrauch_pro_stunde(bedarf, PROFIL_WOHNEN)
+    stunden_liter = verbrauch_pro_stunde(bedarf, profil_laden(profil_name))
     stunde, liter = spitzenstunde(stunden_liter)
 
     with grafik:
