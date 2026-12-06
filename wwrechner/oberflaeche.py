@@ -69,7 +69,7 @@ def spalten_titel(text):
     st.markdown(f'<div class="spalten-titel">{text}</div>', unsafe_allow_html=True)
 
 
-def eingaben_ergebnisse(schluessel, verhaeltnis=(3, 2)):
+def eingaben_ergebnisse(schluessel, verhaeltnis=(1, 1)):
     """Zwei Spalten: links Eingaben, rechts Ergebnisse (grün). Gibt (eingaben, ergebnisse) zurück."""
     links, rechts = st.columns(verhaeltnis, gap="large")
     with links:
