@@ -57,6 +57,18 @@ h4 {{font-size: 1.05rem !important; padding: 0 !important; margin: 0 !important;
 .spalten-titel {{font-size: 0.72rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase;
                  opacity: 0.7; margin: 0.2rem 0 0.25rem 0;}}
 
+/* Ziel und Resultat oben auf jeder Seite */
+[class*="st-key-ziel_"] {{
+    background: rgba(131, 88, 255, 0.08);
+    border: 1px solid rgba(131, 88, 255, 0.35);
+    border-radius: 0.6rem;
+    padding: 0.8rem 1.1rem 0.6rem 1.1rem;
+    margin-bottom: 0.6rem;
+}}
+.ww-ziel-text {{font-size: 1.05rem; font-weight: 700; margin: 0 0 0.35rem 0;}}
+[class*="st-key-ziel_"] [data-testid="stMetricValue"] {{font-size: 1.55rem;}}
+.ww-erklaerung {{font-size: 0.85rem; opacity: 0.85; line-height: 1.55; margin: -0.3rem 0 0.4rem 0;}}
+
 /* Schemas und Diagramme: abgerundete Karte */
 [data-testid="stImage"] img, [data-testid="stPyplot"] img {{border-radius: 0.5rem;}}
 </style>
@@ -134,3 +146,19 @@ def bild_zeigen(fig):
     """Zeigt eine Matplotlib-Figure und gibt den Speicher wieder frei."""
     st.pyplot(fig, width="stretch")
     plt.close(fig)
+
+
+def ziel(schluessel, text, erklaerung=None):
+    """Kopf eines Tabs: Ziel der Seite, kurze Erklärung und Platz für das Resultat.
+    Gibt einen leeren Container zurück, der am Ende des Tabs mit resultat_kopf() gefüllt wird."""
+    with st.container(key=f"ziel_{schluessel}"):
+        spalten_titel("🎯 Ziel dieser Seite")
+        st.markdown(f'<div class="ww-ziel-text">{text}</div>', unsafe_allow_html=True)
+        if erklaerung:
+            st.markdown(f'<div class="ww-erklaerung">{erklaerung}</div>', unsafe_allow_html=True)
+        resultat = st.container()
+    return resultat
+
+
+def resultat_kopf():
+    spalten_titel("🏁 Resultat")

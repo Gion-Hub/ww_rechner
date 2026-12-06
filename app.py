@@ -69,9 +69,11 @@ from wwrechner.oberflaeche import (
     mit_bild,
     rechenweg,
     spalten_titel,
+    resultat_kopf,
     stil_laden,
     uebergabe,
     uebernommen,
+    ziel,
 )
 from wwrechner.tabellen import (
     AUSSTOSS_10S,
@@ -116,10 +118,11 @@ tab_bedarf, tab_grob, tab_fein, tab_erzeuger = st.tabs(
 # ① WW-Tagesbedarf
 # =====================================================================
 with tab_bedarf:
-    st.info(
-        "Einzige Stelle, an der Nutzung und Belegung eingegeben werden. "
-        "Daraus ergeben sich Tagesbedarf, Wärmebedarf und Tagesprofil. "
-        "Grobauslegung ② und Feinauslegung ③ übernehmen diese Werte."
+    resultat = ziel(
+        "b", "Wie viel Warmwasser braucht das Gebäude pro Tag, und wann wird es gezapft?",
+        "Hier werden <b>Nutzung und Belegung</b> eingegeben – als einzige Stelle im Programm. "
+        "Mit den Kennwerten nach SIA 385/2 (Mittelwert plus Streuungszuschlag) ergeben sich Tagesbedarf, "
+        "Wärmebedarf und Tagesprofil. Grobauslegung ② und Feinauslegung ③ bauen darauf auf.",
     )
 
     # --- 1.1 Nutzung und Belegung ---
@@ -258,15 +261,27 @@ with tab_bedarf:
     with st.expander(f"Kennwerte {gruppe} aus der Datenbank (SIA 385/2, Anhang A.3)"):
         st.dataframe(nutzungen, hide_index=True, width="stretch")
 
+    with resultat:
+        resultat_kopf()
+        r1, r2, r3, r4 = st.columns(4)
+        r1.metric("Personen n_P", f"{personen:.1f} P")
+        r2.metric("Tagesbedarf V_W,d", f"{bedarf:.0f} l/d")
+        r3.metric("Wärmebedarf Q_W", f"{energie:.2f} kWh/d")
+        r4.metric("Spitzenstunde", f"{stunde:02d}–{stunde + 1:02d} Uhr", f"{liter:.1f} l/h",
+                  delta_color="off", delta_arrow="off")
+
 
 # =====================================================================
 # ② Speicher (Grobauslegung, Vorprojekt)
 # =====================================================================
 with tab_grob:
-    st.info(
-        "Erste Abschätzung mit vereinfachten Kennwerten und wenigen Eingaben. "
-        "Vergleich der Warmhaltekonzepte über die Verlustzahl ξ und Kontrolle der Ausstosszeiten. "
-        "Ergebnis: Systementscheid als Grundlage für die Feinauslegung (③)."
+    resultat = ziel(
+        "g", "Warmhaltekonzept über die Warmwasser-Verlustzahl ξ wählen.",
+        "Die <b>Verlustzahl ξ</b> sagt, wie viel Energie die Warmwasserversorgung zusätzlich zur Nutzwärme braucht: "
+        "ξ = (Speicherverlust + f_hl · Warmhalteverlust + 2.5 · Hilfsenergie) / Wärmebedarf. "
+        "Strom für Pumpe oder Warmhalteband zählt 2.5-fach. SIA 385/1 verlangt <b>ξ ≤ 50 %</b> (Grenzwert), "
+        "anzustreben sind <b>≤ 40 %</b> (Zielwert). Mit einfachen Kennwerten werden die Konzepte A/B/C verglichen "
+        "und die Ausstosszeit geprüft. Das gewählte Konzept geht in die Feinauslegung ③.",
     )
 
     # --- 2.1 Wärmebedarf grob ---
@@ -461,6 +476,24 @@ with tab_grob:
                             warm_gehalten, armatur, inhalt, t_em, t_max))
 
     # --- Übergabe an ③ ---
+    with resultat:
+        resultat_kopf()
+        spalten = st.columns(len(auswertung_konzepte) + 1)
+        for spalte, (name, werte) in zip(spalten, auswertung_konzepte.items()):
+            xi = werte["xi"]
+            if xi <= VERLUSTZAHL_ZIELWERT:
+                status, farbe = "✓ Zielwert erfüllt", "normal"
+            elif xi <= VERLUSTZAHL_GRENZWERT:
+                status, farbe = "✓ Grenzwert erfüllt", "normal"
+            else:
+                status, farbe = "✗ über Grenzwert", "inverse"
+            titel = f"ξ {name}" + ("  ← gewählt" if name == konzept_gewaehlt else "")
+            spalte.metric(titel, f"{xi * 100:.1f} %", status, delta_color=farbe, delta_arrow="off")
+        ok = t_em <= t_max
+        spalten[-1].metric("Ausstosszeit t_em", f"{t_em:.1f} s",
+                           f"{'✓' if ok else '✗'} max. {t_max} s", delta_color="normal" if ok else "inverse",
+                           delta_arrow="off")
+
     uebergabe("③ Feinauslegung", {
         "Warmhaltekonzept": konzept_gewaehlt,
         "n_cp": f"{stutzen_grob}",
@@ -472,10 +505,13 @@ with tab_grob:
 # ③ Speicher (Feinauslegung, Bauprojekt)
 # =====================================================================
 with tab_fein:
-    st.info(
-        "Baut auf dem in ② gewählten System und dem Bedarf aus ① auf. "
-        "Detaillierte Wärmebilanz: Nutzwärme plus Speicher-, Leitungs- und Ausstossverluste. "
-        "Bestimmung von Stundenspitze, Ladestrategie und Speichervolumen mit Nachweis."
+    resultat = ziel(
+        "f", "Speichervolumen und Leistung des Wärmeerzeugers bestimmen.",
+        "Mit dem genauen Bedarf aus ① und dem in ② gewählten Konzept wird die <b>tägliche Wärmebilanz</b> "
+        "aufgestellt: Nutzwärme plus Speicher-, Warmhalte- und Ausstossverluste. Daraus folgen das "
+        "<b>erforderliche Speichervolumen</b> (Stundenspitze plus eine Ladung, mit Faktor f_sto) und die "
+        "<b>Wärmeerzeugerleistung</b>, die den Tagesbedarf in den Ladezeiten liefern muss. "
+        "Das Summenlinienverfahren kontrolliert den Speicher über den ganzen Tag.",
     )
 
     # --- 3.1 Speicher ---
@@ -668,11 +704,30 @@ with tab_fein:
         with bild:
             bild_zeigen(schema_speichervolumen(q_spitze, q_gesamt / ladezyklen, q_reserve, f_sto, v_erf, v_gewaehlt))
 
-    # --- 3.6 Kontrolle mit dem Summenlinienverfahren ---
-    with abschnitt("3.6", "Kontrolle mit dem Summenlinienverfahren",
+    # --- 3.6 Wärmeerzeugerleistung ---
+    with abschnitt("3.6", "Wärmeerzeugerleistung (Ladeleistung)",
+                   "Leistung, die der Erzeuger braucht, um den Tagesbedarf in den gewählten Ladezeiten zu liefern."):
+        inhalt, bild = mit_bild()
+        with inhalt:
+            uebernommen("f7", "3.1 / 3.3 / 3.5", {
+                "Q_W,gen,out": f"{q_gesamt:.2f} kWh/d", "Ladezyklen n_z": f"{ladezyklen}",
+                "Ladezeit t_z": f"{ladezeit} h", "Speicher": f"{v_gewaehlt} l",
+            })
+            phi_gen = ladeleistung_kw(q_gesamt, ladezyklen, ladezeit)
+            with ergebnisse("f7"):
+                st.metric("Wärmeerzeugerleistung Φ_W,gen", f"{phi_gen:.1f} kW")
+            rechenweg([
+                f"**Ladeleistung:** Φ_W,gen = Q_W,gen,out / n_z / t_z = {q_gesamt:.2f} / {ladezyklen} / {ladezeit} "
+                f"= **{phi_gen:.1f} kW**",
+            ])
+        with bild:
+            bild_zeigen(schema_ladeleistung("Wärme-\nerzeuger", phi_gen, ladezyklen, ladezeit, q_gesamt, v_gewaehlt))
+
+    # --- 3.7 Kontrolle mit dem Summenlinienverfahren ---
+    with abschnitt("3.7", "Kontrolle mit dem Summenlinienverfahren",
                    "Zapfung (Tagesprofil aus ①) und Ladung Stunde für Stunde aufsummiert. "
                    "Der grösste Abstand der beiden Linien ist der nötige Speicherinhalt."):
-        uebernommen("f6", "① / 3.3 / 3.5", {
+        uebernommen("f6", "① / 3.3 / 3.5 / 3.6", {
             "Tagesprofil": profil_name, "Q_W,gen,out": f"{q_gesamt:.2f} kWh/d",
             "Ladungen": f"{ladezyklen} × {ladezeit} h",
         })
@@ -710,40 +765,37 @@ with tab_fein:
             f"= **{v_summenlinie:.0f} l**",
         ])
 
+    with resultat:
+        resultat_kopf()
+        ok = speicher_genuegt(v_gewaehlt, v_erf)
+        r1, r2, r3, r4 = st.columns(4)
+        r1.metric("Erforderliches Speichervolumen", f"{v_erf:.0f} l",
+                  f"{'✓' if ok else '✗'} gewählt {v_gewaehlt} l", delta_color="normal" if ok else "inverse",
+                  delta_arrow="off")
+        r2.metric("Wärmeerzeugerleistung Φ_W,gen", f"{phi_gen:.1f} kW",
+                  f"{ladezyklen} × {ladezeit} h Ladung", delta_color="off", delta_arrow="off")
+        r3.metric("Wärmebedarf gesamt Q_W,gen,out", f"{q_gesamt:.2f} kWh/d")
+        ok_sl = speicher_genuegt(v_gewaehlt, v_summenlinie)
+        r4.metric("Kontrolle Summenlinie", f"{v_summenlinie:.0f} l",
+                  f"{'✓ reicht' if ok_sl else '✗ reicht nicht'}", delta_color="normal" if ok_sl else "inverse",
+                  delta_arrow="off")
+
 
 # =====================================================================
 # ④ Wärmeerzeugung und Ladeprinzip
 # =====================================================================
 with tab_erzeuger:
-    st.info(
-        "Übernimmt Wärmebedarf und Ladestrategie aus der Feinauslegung ③, bestimmt die Ladeleistung "
-        "und simuliert den Ladeverlauf im Speicher (Schicht- vs. Stufenladung). "
-        "Vergleicht Wärmeerzeuger über Nutzungsgrad bzw. COP und Endenergie pro Tag und Jahr."
+    resultat = ziel(
+        "e", "Vertiefung: Wie wirken sich Ladeprinzip und Wärmeerzeuger aus?",
+        "Die Auslegung ist mit ③ abgeschlossen. Hier wird der <b>Ladevorgang im Speicher simuliert</b> "
+        "(Schicht- oder Stufenladung) und gezeigt, was das für Ladedauer, Effizienz (COP bzw. Nutzungsgrad) "
+        "und den <b>Endenergiebedarf</b> pro Tag und Jahr bedeutet.",
     )
 
-    # --- 4.1 Ladeleistung ---
-    with abschnitt("4.1", "Ladeleistung des Wärmeerzeugers",
-                   "Leistung, die der Erzeuger braucht, um den Tagesbedarf in den gewählten Ladezeiten zu liefern."):
-        inhalt, bild = mit_bild()
-        with inhalt:
-            uebernommen("e1", "③", {
-                "Q_W,gen,out": f"{q_gesamt:.2f} kWh/d", "Ladezyklen n_z": f"{ladezyklen}",
-                "Ladezeit t_z": f"{ladezeit} h", "Speicher": f"{v_gewaehlt} l",
-            })
-            phi_gen = ladeleistung_kw(q_gesamt, ladezyklen, ladezeit)
-            with ergebnisse("e1"):
-                st.metric("Ladeleistung Φ_W,gen", f"{phi_gen:.1f} kW")
-            rechenweg([
-                f"**Ladeleistung:** Φ_W,gen = Q_W,gen,out / n_z / t_z = {q_gesamt:.2f} / {ladezyklen} / {ladezeit} "
-                f"= **{phi_gen:.1f} kW**",
-            ])
-        with bild:
-            bild_zeigen(schema_ladeleistung("Wärme-\nerzeuger", phi_gen, ladezyklen, ladezeit, q_gesamt, v_gewaehlt))
-
-    # --- 4.2 Ladeverlauf ---
-    with abschnitt("4.2", "Ladeverlauf im Speicher (Simulation)",
-                   "Simulation beider Ladeprinzipien mit der Ladeleistung aus 4.1."):
-        uebernommen("e2", "① / ③ / 4.1", {
+    # --- 4.1 Ladeverlauf ---
+    with abschnitt("4.1", "Ladeverlauf im Speicher (Simulation)",
+                   "Simulation beider Ladeprinzipien mit der Wärmeerzeugerleistung aus 3.6."):
+        uebernommen("e2", "① / ③", {
             "Ladeprinzip aus ③": ladeart, "θ_W / θ_c": f"{t_warm} / {t_kalt} °C", "Φ_W,gen": f"{phi_gen:.1f} kW",
         })
         spalten_titel("✏️ Eingaben")
@@ -809,8 +861,8 @@ with tab_erzeuger:
             "**COP** = Gütegrad · T_VL / (T_VL − T_Quelle), T in Kelvin (Gütegrad in tabellen.py).",
         ])
 
-    # --- 4.3 Endenergie ---
-    with abschnitt("4.3", "Nutzungsgrad und Endenergie",
+    # --- 4.2 Endenergie ---
+    with abschnitt("4.2", "Nutzungsgrad und Endenergie",
                    "Wie viel Strom bzw. Brennstoff der Erzeuger für den täglichen Wärmebedarf braucht."):
         inhalt, bild = mit_bild()
         with inhalt:
@@ -827,12 +879,12 @@ with tab_erzeuger:
                 name_eta = "Nutzungsgrad η_per,W"
                 herkunft = "Abb. 22"
             else:
-                uebernommen("e3", "4.2", {f"mittlerer COP ({ladeart})": f"{auswertung[ladeart]['cop_mittel']:.2f}"},
+                uebernommen("e3", "4.1", {f"mittlerer COP ({ladeart})": f"{auswertung[ladeart]['cop_mittel']:.2f}"},
                             hinweis="Es zählt das in ③ gewählte Ladeprinzip.")
                 erg = ergebnisse("e3")
                 eta = auswertung[ladeart]["cop_mittel"]
                 name_eta = f"COP ({ladeart})"
-                herkunft = "Simulation 4.2"
+                herkunft = "Simulation 4.1"
 
             with erg:
                 r1, r2, r3 = st.columns(3)
@@ -854,3 +906,13 @@ with tab_erzeuger:
                 ])
         with bild:
             bild_zeigen(schema_endenergie(erzeuger, eta, q_gesamt))
+
+    with resultat:
+        resultat_kopf()
+        r1, r2, r3 = st.columns(3)
+        r1.metric(f"Ladedauer ({ladeart})", f"{auswertung[ladeart]['dauer_min']} min")
+        if eta is None:
+            r2.metric(name_eta, "–")
+        else:
+            r2.metric(name_eta, f"{eta:.2f}")
+            r3.metric("Endenergie pro Jahr", f"{e_jahr:,.0f} kWh/a".replace(",", "'"))
