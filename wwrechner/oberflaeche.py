@@ -7,6 +7,7 @@ Jeder Tab ist in nummerierte Abschnitte gegliedert. In jedem Abschnitt sind klar
 - Rechenweg (aufklappbar, Formel mit eingesetzten Zahlen)
 Hier stehen keine Formeln, nur Darstellung.
 """
+import matplotlib.pyplot as plt
 import streamlit as st
 
 STIL_CSS = """
@@ -90,3 +91,14 @@ def rechenweg(zeilen, titel="Rechenweg"):
     with st.expander(f":material/function: {titel}"):
         for zeile in zeilen:
             st.markdown(zeile)
+
+
+def mit_bild(verhaeltnis=(2, 1)):
+    """Abschnitt zweigeteilt: links Inhalt (Eingaben, Ergebnisse, Rechenweg), rechts Schema."""
+    return st.columns(verhaeltnis, gap="large", vertical_alignment="top")
+
+
+def bild_zeigen(fig):
+    """Zeigt eine Matplotlib-Figure und gibt den Speicher wieder frei."""
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)

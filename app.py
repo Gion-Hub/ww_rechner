@@ -38,6 +38,12 @@ from wwrechner.diagramme import (
     summenlinien_diagramm,
     tagesprofil_diagramm,)
 
+from wwrechner.schemas import (
+    schema_ausstoss,
+    schema_speicher_grob,
+    schema_waermebedarf_grob,
+    schema_warmhaltekonzepte,
+)
 from wwrechner.summenlinie import (
     ladeanteile,
     ladung_pro_stunde_kwh,
@@ -49,8 +55,10 @@ from wwrechner.summenlinie import (
 from wwrechner.ladung import ladung_auswerten, ladung_simulieren
 from wwrechner.oberflaeche import (
     abschnitt,
+    bild_zeigen,
     eingaben_ergebnisse,
     ergebnisse,
+    mit_bild,
     rechenweg,
     spalten_titel,
     stil_laden,
@@ -249,171 +257,191 @@ with tab_grob:
     with abschnitt("②.1", "Wärmebedarf grob",
                    "Grobauslegung mit dem Mittelwert pro Einheit (ohne Streuungszuschlag) und pauschal "
                    "+50 % für Speicher- und Verteilverluste."):
-        q_pro_einheit = nutzung["qw_kwh"]
-        uebernommen("g1", "①", {
-            "Nutzung": f"{nutzung['nutzung']} – {nutzung['standard']}",
-            f"Bezugseinheiten ({nutzung['einheit']})": f"{anzahl_be:g}",
-            "Mittelwert q'W": f"{q_pro_einheit:g} kWh/d",
-        })
-        q_grob = waermebedarf_grob_kwh(anzahl_be, q_pro_einheit)
-        v_tag = tagesvolumen_grob_l(q_grob)
+        inhalt, bild = mit_bild()
+        with inhalt:
+            q_pro_einheit = nutzung["qw_kwh"]
+            uebernommen("g1", "①", {
+                "Nutzung": f"{nutzung['nutzung']} – {nutzung['standard']}",
+                f"Bezugseinheiten ({nutzung['einheit']})": f"{anzahl_be:g}",
+                "Mittelwert q'W": f"{q_pro_einheit:g} kWh/d",
+            })
+            q_grob = waermebedarf_grob_kwh(anzahl_be, q_pro_einheit)
+            v_tag = tagesvolumen_grob_l(q_grob)
 
-        with ergebnisse("g1"):
-            r1, r2, r3 = st.columns(3)
-            r1.metric("Wärmebedarf Q'W", f"{q_grob:.1f} kWh/d")
-            r2.metric("Tagesvolumen V_W,d", f"{v_tag:.0f} l/d")
-            r3.metric("zum Vergleich: Q_W aus ① (mit Streuung)", f"{energie:.1f} kWh/d")
+            with ergebnisse("g1"):
+                r1, r2, r3 = st.columns(3)
+                r1.metric("Wärmebedarf Q'W", f"{q_grob:.1f} kWh/d")
+                r2.metric("Tagesvolumen V_W,d", f"{v_tag:.0f} l/d")
+                r3.metric("zum Vergleich: Q_W aus ① (mit Streuung)", f"{energie:.1f} kWh/d")
 
-        rechenweg([
-            f"**Wärmebedarf:** Q'W = n × q'W = {anzahl_be:g} × {q_pro_einheit:g} kWh/d = **{q_grob:.1f} kWh/d**",
-            f"**Tagesvolumen:** V_W,d = Q'W × {ZUSCHLAG_VERLUSTE_GROB} / {KWH_PRO_LITER} kWh/l "
-            f"= {q_grob:.1f} × {ZUSCHLAG_VERLUSTE_GROB} / {KWH_PRO_LITER} = **{v_tag:.0f} l/d**  "
-            f"(Zuschlag +50 % für Speicher- und Verteilverluste)",
-        ])
+            rechenweg([
+                f"**Wärmebedarf:** Q'W = n × q'W = {anzahl_be:g} × {q_pro_einheit:g} kWh/d = **{q_grob:.1f} kWh/d**",
+                f"**Tagesvolumen:** V_W,d = Q'W × {ZUSCHLAG_VERLUSTE_GROB} / {KWH_PRO_LITER} kWh/l "
+                f"= {q_grob:.1f} × {ZUSCHLAG_VERLUSTE_GROB} / {KWH_PRO_LITER} = **{v_tag:.0f} l/d**  "
+                f"(Zuschlag +50 % für Speicher- und Verteilverluste)",
+            ])
+        with bild:
+            bild_zeigen(schema_waermebedarf_grob(anzahl_be, nutzung["einheit"], q_pro_einheit, q_grob, ZUSCHLAG_VERLUSTE_GROB, v_tag))
+
 
     # --- ②.2 Speicher und Speicherverlust ---
     with abschnitt("②.2", "Speicher und Speicherverlust",
                    "Angenommener Speicher für die Grobauslegung. Der Speicherverlust geht in die Verlustzahl ξ ein."):
-        uebernommen("g2", "②.1", {"Tagesvolumen V_W,d": f"{v_tag:.0f} l/d"},
-                    hinweis="Startwert Speichervolumen: V_W,d auf 100 l aufgerundet.")
-        ein, erg = eingaben_ergebnisse("g2")
-        with ein:
-            e1, e2, e3 = st.columns(3)
-            with e1:
-                v_grob = st.number_input("Angenommenes Speichervolumen [l]", min_value=50, max_value=20000,
-                                         value=aufrunden(v_tag), step=50)
-            with e2:
-                stutzen_grob = st.number_input("Wasserführende Stutzen n_cp", min_value=2, max_value=10, value=5,
-                                               help="Handout S. 19: 4 Stutzen + Zirkulationsanschluss = 5")
-            with e3:
-                daemmung = st.radio("Speicherdämmung", list(DAEMMUNG_SPEICHER.keys()), horizontal=True)
+        inhalt, bild = mit_bild()
+        with inhalt:
+            uebernommen("g2", "②.1", {"Tagesvolumen V_W,d": f"{v_tag:.0f} l/d"},
+                        hinweis="Startwert Speichervolumen: V_W,d auf 100 l aufgerundet.")
+            ein, erg = eingaben_ergebnisse("g2")
+            with ein:
+                e1, e2, e3 = st.columns(3)
+                with e1:
+                    v_grob = st.number_input("Angenommenes Speichervolumen [l]", min_value=50, max_value=20000,
+                                             value=aufrunden(v_tag), step=50)
+                with e2:
+                    stutzen_grob = st.number_input("Wasserführende Stutzen n_cp", min_value=2, max_value=10, value=5,
+                                                   help="Handout S. 19: 4 Stutzen + Zirkulationsanschluss = 5")
+                with e3:
+                    daemmung = st.radio("Speicherdämmung", list(DAEMMUNG_SPEICHER.keys()), horizontal=True)
 
-        daemmfaktor = DAEMMUNG_SPEICHER[daemmung]
-        q_sto_grob = speicherverlust_kwh(v_grob, stutzen_grob, daemmfaktor)
+            daemmfaktor = DAEMMUNG_SPEICHER[daemmung]
+            q_sto_grob = speicherverlust_kwh(v_grob, stutzen_grob, daemmfaktor)
 
-        with erg:
-            st.metric("Speicherverlust Q'W,sto,ls", f"{q_sto_grob:.2f} kWh/d")
+            with erg:
+                st.metric("Speicherverlust Q'W,sto,ls", f"{q_sto_grob:.2f} kWh/d")
 
-        rechenweg([
-            f"**Speicherverlust:** Q'W,sto,ls = ({SPEICHER_VERLUST_FAKTOR} · √V + {STUTZEN_ZUSCHLAG} · (n_cp − 2)) · f_Dämmung",
-            f"= ({SPEICHER_VERLUST_FAKTOR} · √{v_grob} + {STUTZEN_ZUSCHLAG} · ({stutzen_grob} − 2)) · {daemmfaktor} "
-            f"= **{q_sto_grob:.2f} kWh/d**",
-        ])
+            rechenweg([
+                f"**Speicherverlust:** Q'W,sto,ls = ({SPEICHER_VERLUST_FAKTOR} · √V + {STUTZEN_ZUSCHLAG} · (n_cp − 2)) · f_Dämmung",
+                f"= ({SPEICHER_VERLUST_FAKTOR} · √{v_grob} + {STUTZEN_ZUSCHLAG} · ({stutzen_grob} − 2)) · {daemmfaktor} "
+                f"= **{q_sto_grob:.2f} kWh/d**",
+            ])
+        with bild:
+            bild_zeigen(schema_speicher_grob(v_grob, stutzen_grob, daemmung, q_sto_grob))
+
 
     # --- ②.3 Warmhaltekonzepte und Verlustzahl ---
     with abschnitt("②.3", "Warmhaltekonzepte und Verlustzahl ξ",
                    "Vergleich A/B/C. Die Verlustzahl ξ = Verluste / Nutzwärme muss ≤ 50 % (Grenzwert) sein, "
                    "Ziel ≤ 40 %."):
-        uebernommen("g3", "① / ②.1 / ②.2", {
-            "Wohnungen N_WE": f"{wohnungen}",
-            "Wärmebedarf Q'W": f"{q_grob:.1f} kWh/d",
-            "Speicherverlust Q'W,sto,ls": f"{q_sto_grob:.2f} kWh/d",
-        })
-        spalten_titel("✏️ Eingaben")
-        e1, e2, e3 = st.columns(3)
-        with e1:
-            vorlauf_we = st.number_input("Vorlauf pro WE l_WWV [m]", min_value=0.0, max_value=500.0,
-                                         value=10.0, step=1.0)
-        with e2:
-            ruecklauf_we = st.number_input("Rücklauf pro WE l_WWR [m]", min_value=0.0, max_value=500.0,
-                                           value=10.0, step=1.0, help="Zählt nur bei konventioneller Zirkulation")
-        with e3:
-            pumpenansatz = st.radio("Pumpenleistung", list(PUMPE.keys()), horizontal=True)
-
-        auswertung_konzepte = {}
-        zeilen = []
-        for konzept in WARMHALTEKONZEPTE:
-            r = warmhaltekonzept_auswerten(konzept, wohnungen, vorlauf_we, ruecklauf_we,
-                                           q_sto_grob, q_grob, pumpenansatz)
-            auswertung_konzepte[konzept] = r
-            zeilen.append({
-                "Konzept": konzept,
-                "Länge [m]": r["laenge_m"],
-                "Q'W,hl,ls [kWh/d]": r["q_warmhaltung"],
-                "Pumpe [W]": r["pumpe_w"],
-                "E'W,aux [kWh/d]": r["e_hilf"],
-                "ξ [%]": r["xi"] * 100,
-                "Grenzwert 50 %": "✓" if r["xi"] <= VERLUSTZAHL_GRENZWERT else "✗",
-                "Zielwert 40 %": "✓" if r["xi"] <= VERLUSTZAHL_ZIELWERT else "✗",
+        inhalt, bild = mit_bild()
+        with inhalt:
+            uebernommen("g3", "① / ②.1 / ②.2", {
+                "Wohnungen N_WE": f"{wohnungen}",
+                "Wärmebedarf Q'W": f"{q_grob:.1f} kWh/d",
+                "Speicherverlust Q'W,sto,ls": f"{q_sto_grob:.2f} kWh/d",
             })
-        vergleich = pd.DataFrame(zeilen)
+            spalten_titel("✏️ Eingaben")
+            e1, e2, e3 = st.columns(3)
+            with e1:
+                vorlauf_we = st.number_input("Vorlauf pro WE l_WWV [m]", min_value=0.0, max_value=500.0,
+                                             value=10.0, step=1.0)
+            with e2:
+                ruecklauf_we = st.number_input("Rücklauf pro WE l_WWR [m]", min_value=0.0, max_value=500.0,
+                                               value=10.0, step=1.0, help="Zählt nur bei konventioneller Zirkulation")
+            with e3:
+                pumpenansatz = st.radio("Pumpenleistung", list(PUMPE.keys()), horizontal=True)
 
-        with ergebnisse("g3"):
-            st.dataframe(vergleich.round(2), hide_index=True, width="stretch")
-            konzept_gewaehlt = st.selectbox(
-                "Gewähltes Warmhaltekonzept (geht in die Feinauslegung ③)", list(WARMHALTEKONZEPTE.keys()),
-                index=int(vergleich["ξ [%]"].idxmin()),
-                help="Vorgewählt ist das Konzept mit der kleinsten Verlustzahl",
-            )
+            auswertung_konzepte = {}
+            zeilen = []
+            for konzept in WARMHALTEKONZEPTE:
+                r = warmhaltekonzept_auswerten(konzept, wohnungen, vorlauf_we, ruecklauf_we,
+                                               q_sto_grob, q_grob, pumpenansatz)
+                auswertung_konzepte[konzept] = r
+                zeilen.append({
+                    "Konzept": konzept,
+                    "Länge [m]": r["laenge_m"],
+                    "Q'W,hl,ls [kWh/d]": r["q_warmhaltung"],
+                    "Pumpe [W]": r["pumpe_w"],
+                    "E'W,aux [kWh/d]": r["e_hilf"],
+                    "ξ [%]": r["xi"] * 100,
+                    "Grenzwert 50 %": "✓" if r["xi"] <= VERLUSTZAHL_GRENZWERT else "✗",
+                    "Zielwert 40 %": "✓" if r["xi"] <= VERLUSTZAHL_ZIELWERT else "✗",
+                })
+            vergleich = pd.DataFrame(zeilen)
 
-        k = WARMHALTEKONZEPTE[konzept_gewaehlt]
-        r = auswertung_konzepte[konzept_gewaehlt]
-        p = PUMPE[pumpenansatz]
-        laenge_text = (f"N_WE × (l_WWV + l_WWR) = {wohnungen} × ({vorlauf_we:g} + {ruecklauf_we:g})"
-                       if k["mit_ruecklauf"] else f"N_WE × l_WWV = {wohnungen} × {vorlauf_we:g}")
-        if k["pumpe"]:
-            laenge_pumpe = wohnungen * (vorlauf_we + ruecklauf_we)
-            hilf_text = (f"P = {p['grund_w']} W + {p['pro_m_w']} W/m × {laenge_pumpe:g} m (Vor- und Rücklauf) "
-                         f"= {r['pumpe_w']:.1f} W → E'W,aux = {r['pumpe_w']:.1f} W × 24 h / 1000 "
-                         f"= **{r['e_hilf']:.2f} kWh/d**")
-        else:
-            hilf_text = (f"Warmhalteband: E'W,aux = 2/3 × Q'W,hl,ls = 2/3 × {r['q_warmhaltung']:.2f} "
-                         f"= **{r['e_hilf']:.2f} kWh/d**")
-        rechenweg([
-            f"Gezeigt für das gewählte Konzept **{konzept_gewaehlt}**:",
-            f"**Leitungslänge:** L = {laenge_text} = **{r['laenge_m']:g} m**",
-            f"**Wärmeverlust Warmhaltung:** Q'W,hl,ls = L × q_hl = {r['laenge_m']:g} m × {k['verlust']} kWh/(m·d) "
-            f"= **{r['q_warmhaltung']:.2f} kWh/d**",
-            f"**Hilfsenergie:** {hilf_text}",
-            f"**Verlustzahl:** ξ = (Q'W,sto,ls + f_hl · Q'W,hl,ls + {GEWICHTUNG_HILFSENERGIE} · E'W,aux) / Q'W "
-            f"= ({q_sto_grob:.2f} + {k['f_hl']} · {r['q_warmhaltung']:.2f} + {GEWICHTUNG_HILFSENERGIE} · "
-            f"{r['e_hilf']:.2f}) / {q_grob:.1f} = **{r['xi'] * 100:.1f} %**",
-        ])
+            with ergebnisse("g3"):
+                st.dataframe(vergleich.round(2), hide_index=True, width="stretch")
+                konzept_gewaehlt = st.selectbox(
+                    "Gewähltes Warmhaltekonzept (geht in die Feinauslegung ③)", list(WARMHALTEKONZEPTE.keys()),
+                    index=int(vergleich["ξ [%]"].idxmin()),
+                    help="Vorgewählt ist das Konzept mit der kleinsten Verlustzahl",
+                )
+
+            k = WARMHALTEKONZEPTE[konzept_gewaehlt]
+            r = auswertung_konzepte[konzept_gewaehlt]
+            p = PUMPE[pumpenansatz]
+            laenge_text = (f"N_WE × (l_WWV + l_WWR) = {wohnungen} × ({vorlauf_we:g} + {ruecklauf_we:g})"
+                           if k["mit_ruecklauf"] else f"N_WE × l_WWV = {wohnungen} × {vorlauf_we:g}")
+            if k["pumpe"]:
+                laenge_pumpe = wohnungen * (vorlauf_we + ruecklauf_we)
+                hilf_text = (f"P = {p['grund_w']} W + {p['pro_m_w']} W/m × {laenge_pumpe:g} m (Vor- und Rücklauf) "
+                             f"= {r['pumpe_w']:.1f} W → E'W,aux = {r['pumpe_w']:.1f} W × 24 h / 1000 "
+                             f"= **{r['e_hilf']:.2f} kWh/d**")
+            else:
+                hilf_text = (f"Warmhalteband: E'W,aux = 2/3 × Q'W,hl,ls = 2/3 × {r['q_warmhaltung']:.2f} "
+                             f"= **{r['e_hilf']:.2f} kWh/d**")
+            rechenweg([
+                f"Gezeigt für das gewählte Konzept **{konzept_gewaehlt}**:",
+                f"**Leitungslänge:** L = {laenge_text} = **{r['laenge_m']:g} m**",
+                f"**Wärmeverlust Warmhaltung:** Q'W,hl,ls = L × q_hl = {r['laenge_m']:g} m × {k['verlust']} kWh/(m·d) "
+                f"= **{r['q_warmhaltung']:.2f} kWh/d**",
+                f"**Hilfsenergie:** {hilf_text}",
+                f"**Verlustzahl:** ξ = (Q'W,sto,ls + f_hl · Q'W,hl,ls + {GEWICHTUNG_HILFSENERGIE} · E'W,aux) / Q'W "
+                f"= ({q_sto_grob:.2f} + {k['f_hl']} · {r['q_warmhaltung']:.2f} + {GEWICHTUNG_HILFSENERGIE} · "
+                f"{r['e_hilf']:.2f}) / {q_grob:.1f} = **{r['xi'] * 100:.1f} %**",
+            ])
+        with bild:
+            bild_zeigen(schema_warmhaltekonzepte({k: r["xi"] for k, r in auswertung_konzepte.items()}, konzept_gewaehlt))
+
 
     # --- ②.4 Ausstosszeit ---
     with abschnitt("②.4", "Ausstosszeit",
                    "Ungünstigste Entnahmestelle: alle nicht warm gehaltenen Leitungsabschnitte bis zur Armatur."):
-        ein, erg = eingaben_ergebnisse("g4")
-        with ein:
-            abschnitte = st.data_editor(
-                pd.DataFrame({
-                    "Abschnitt": ["Verteiler", "Ausstossleitung"],
-                    "Innendurchmesser [mm]": [16.0, 11.6],
-                    "Länge [m]": [4.0, 12.0],
-                }),
-                num_rows="dynamic", hide_index=True, width="stretch",
-            )
-            a1, a2 = st.columns(2)
-            with a1:
-                armatur = st.selectbox("Entnahmearmatur (Abb. 11)", list(DURCHFLUSS_ARMATUR.keys()), index=2)
-            with a2:
-                warm_gehalten = st.checkbox("Verteilleitungen warm gehalten", value=True)
+        inhalt, bild = mit_bild()
+        with inhalt:
+            ein, erg = eingaben_ergebnisse("g4")
+            with ein:
+                abschnitte = st.data_editor(
+                    pd.DataFrame({
+                        "Abschnitt": ["Verteiler", "Ausstossleitung"],
+                        "Innendurchmesser [mm]": [16.0, 11.6],
+                        "Länge [m]": [4.0, 12.0],
+                    }),
+                    num_rows="dynamic", hide_index=True, width="stretch",
+                )
+                a1, a2 = st.columns(2)
+                with a1:
+                    armatur = st.selectbox("Entnahmearmatur (Abb. 11)", list(DURCHFLUSS_ARMATUR.keys()), index=2)
+                with a2:
+                    warm_gehalten = st.checkbox("Verteilleitungen warm gehalten", value=True)
 
-        abschnitte = abschnitte.dropna()
-        liste = list(zip(abschnitte["Innendurchmesser [mm]"], abschnitte["Länge [m]"]))
-        inhalt = leitungsinhalt_l(liste)
-        durchfluss = DURCHFLUSS_ARMATUR[armatur]
-        t_em = ausstosszeit_s(inhalt, durchfluss)
-        t_max = AUSSTOSSZEIT_MIT_WARMHALTUNG if warm_gehalten else AUSSTOSSZEIT_OHNE_WARMHALTUNG
+            abschnitte = abschnitte.dropna()
+            liste = list(zip(abschnitte["Innendurchmesser [mm]"], abschnitte["Länge [m]"]))
+            inhalt = leitungsinhalt_l(liste)
+            durchfluss = DURCHFLUSS_ARMATUR[armatur]
+            t_em = ausstosszeit_s(inhalt, durchfluss)
+            t_max = AUSSTOSSZEIT_MIT_WARMHALTUNG if warm_gehalten else AUSSTOSSZEIT_OHNE_WARMHALTUNG
 
-        with erg:
-            r1, r2 = st.columns(2)
-            r1.metric("Leitungsinhalt", f"{inhalt:.2f} l")
-            r2.metric("Ausstosszeit t_em", f"{t_em:.1f} s", help=f"Zulässig: max. {t_max} s")
-            if t_em <= t_max:
-                st.success(f"{t_em:.1f} s ≤ {t_max} s → Anforderung erfüllt")
-            else:
-                st.error(f"{t_em:.1f} s > {t_max} s → Leitung kürzen, Durchmesser verkleinern "
-                         "oder Warmhaltung näher an die Entnahmestelle")
+            with erg:
+                r1, r2 = st.columns(2)
+                r1.metric("Leitungsinhalt", f"{inhalt:.2f} l")
+                r2.metric("Ausstosszeit t_em", f"{t_em:.1f} s", help=f"Zulässig: max. {t_max} s")
+                if t_em <= t_max:
+                    st.success(f"{t_em:.1f} s ≤ {t_max} s → Anforderung erfüllt")
+                else:
+                    st.error(f"{t_em:.1f} s > {t_max} s → Leitung kürzen, Durchmesser verkleinern "
+                             "oder Warmhaltung näher an die Entnahmestelle")
 
-        rechenweg([
-            "**Leitungsinhalt:** V = Σ π/4 · d² · L",
-            *[f"- {name}: π/4 · ({d:g} mm / 1000)² · {l:g} m × 1000 = {leitungsinhalt_l([(d, l)]):.2f} l"
-              for name, d, l in zip(abschnitte["Abschnitt"], abschnitte["Innendurchmesser [mm]"],
-                                    abschnitte["Länge [m]"])],
-            f"- Summe: **{inhalt:.2f} l**",
-            f"**Ausstosszeit:** t_em = 2 · V / q = 2 × {inhalt:.2f} l / {durchfluss} l/s = **{t_em:.1f} s**  (Handout 4.1.1)",
-        ])
+            rechenweg([
+                "**Leitungsinhalt:** V = Σ π/4 · d² · L",
+                *[f"- {name}: π/4 · ({d:g} mm / 1000)² · {l:g} m × 1000 = {leitungsinhalt_l([(d, l)]):.2f} l"
+                  for name, d, l in zip(abschnitte["Abschnitt"], abschnitte["Innendurchmesser [mm]"],
+                                        abschnitte["Länge [m]"])],
+                f"- Summe: **{inhalt:.2f} l**",
+                f"**Ausstosszeit:** t_em = 2 · V / q = 2 × {inhalt:.2f} l / {durchfluss} l/s = **{t_em:.1f} s**  (Handout 4.1.1)",
+            ])
+        with bild:
+            bild_zeigen(schema_ausstoss(list(zip(abschnitte["Abschnitt"], abschnitte["Innendurchmesser [mm]"], abschnitte["Länge [m]"])),
+                            warm_gehalten, armatur, inhalt, t_em, t_max))
 
     # --- Übergabe an ③ ---
     with st.container(key="ueb_g5"):
