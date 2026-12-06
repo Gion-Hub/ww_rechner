@@ -15,6 +15,7 @@ from wwrechner.berechnung import (
     leitungsinhalt_l,
     normbelegung,
     reserve_ladezeit_kwh,
+    speicher_austrittstemperatur,
     speicher_genuegt,
     speicherverlust_kwh,
     speichervolumen_erforderlich_l,
@@ -610,14 +611,16 @@ with tab_fein:
             bild_zeigen(schema_stundenspitze(stunden_liter, q_spitze, methode))
 
     # --- ③.5 Ladestrategie und Speichervolumen ---
-    with abschnitt("③.5", "Ladestrategie und erforderliches Speichervolumen",
+       with abschnitt("③.5", "Ladestrategie und erforderliches Speichervolumen",
                    "Der Speicher muss die Stundenspitze plus eine Ladung bereithalten. "
                    "Bei Stufenladung kommt eine Reserve für die Ladezeit dazu."):
+        t_sto_out = speicher_austrittstemperatur(konzept_gewaehlt)
         inhalt, bild = mit_bild()
         with inhalt:
             uebernommen("f5", "① / ③.1 / ③.3 / ③.4", {
                 "Q_W,pk": f"{q_spitze:.2f} kWh", "Q_W,gen,out": f"{q_gesamt:.2f} kWh/d",
-                "θ_W / θ_c": f"{t_warm} / {t_kalt} °C", "f_sto": f"{f_sto}", "gewählt": f"{v_gewaehlt} l",
+                "θ_sto,out (aus Konzept ②)": f"{t_sto_out} °C", "θ_c": f"{t_kalt} °C",
+                "f_sto": f"{f_sto}", "gewählt": f"{v_gewaehlt} l",
             })
             ein, erg = eingaben_ergebnisse("f5")
             with ein:
@@ -634,7 +637,7 @@ with tab_fein:
             q_bereit_ohne = bereitschaftsvolumen_kwh(q_spitze, q_gesamt, ladezyklen)
             q_reserve = reserve_ladezeit_kwh(q_gesamt, ladezeit) if ladeart == "Stufenladung" else 0
             q_bereit = q_bereit_ohne + q_reserve
-            v_erf = speichervolumen_erforderlich_l(q_bereit, t_warm, t_kalt, f_sto)
+            v_erf = speichervolumen_erforderlich_l(q_bereit, t_sto_out, t_kalt, f_sto)
 
             with erg:
                 r1, r2 = st.columns(2)
@@ -655,7 +658,7 @@ with tab_fein:
                 zeilen.append(f"**Reserve Stufenladung:** Q_W,gen,out / 24 h × t_z = {q_gesamt:.2f} / 24 × {ladezeit} "
                               f"= {q_reserve:.2f} kWh → total **{q_bereit:.2f} kWh**")
             zeilen.append(f"**Volumen:** V_W,sto = Q_W,sto,cont / (c_W · (θ − θ_c)) · f_sto = {q_bereit:.2f} kWh / "
-                          f"({C_WASSER / 1000:.6f} kWh/(l·K) · ({t_warm} − {t_kalt}) K) · {f_sto} = **{v_erf:.0f} l**")
+                          f"({C_WASSER / 1000:.6f} kWh/(l·K) · ({t_sto_out} − {t_kalt}) K) · {f_sto} = **{v_erf:.0f} l**")
             rechenweg(zeilen)
         with bild:
             bild_zeigen(schema_speichervolumen(q_spitze, q_gesamt / ladezyklen, q_reserve, f_sto, v_erf, v_gewaehlt))
@@ -678,7 +681,7 @@ with tab_fein:
         zapf_summe = summenlinie(zapfung)
         lade_summe = summenlinie(ladung)
         q_summenlinie = speicherbedarf_kwh(zapf_summe, lade_summe)
-        v_summenlinie = speichervolumen_erforderlich_l(q_summenlinie, t_warm, t_kalt, f_sto)
+        v_summenlinie = speichervolumen_erforderlich_l(q_summenlinie, t_sto_out, t_kalt, f_sto)
 
         with erg:
             r1, r2, r3 = st.columns(3)
@@ -698,7 +701,7 @@ with tab_fein:
             "**Ladung pro Stunde:** Q_W,gen,out gleichmässig auf die Ladestunden verteilt",
             "**Summenlinien:** Stundenwerte fortlaufend aufaddiert",
             f"**Speicherinhalt:** max(Ladung − Zapfung) − min(Ladung − Zapfung) = **{q_summenlinie:.1f} kWh**",
-            f"**Volumen:** {q_summenlinie:.1f} kWh / ({C_WASSER / 1000:.6f} · ({t_warm} − {t_kalt})) · {f_sto} "
+            f"**Volumen:** {q_summenlinie:.1f} kWh / ({C_WASSER / 1000:.6f} · ({t_sto_out} − {t_kalt})) · {f_sto} "
             f"= **{v_summenlinie:.0f} l**",
         ])
 

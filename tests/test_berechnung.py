@@ -10,6 +10,7 @@ from wwrechner.berechnung import (
     ladeleistung_kw,
     leitungsinhalt_l,
     normbelegung,
+    speicher_austrittstemperatur,
     speicher_genuegt,
     speicherverlust_kwh,
     speichervolumen_erforderlich_l,
@@ -175,6 +176,17 @@ def test_bereitschaftsvolumen_handout():
     # Handout: 9.9 kWh Spitze + 28 kWh / 2 Ladungen = 23.9 kWh
     assert round(bereitschaftsvolumen_kwh(9.9, 28, 2), 1) == 23.9
 
+
+def test_speicher_austrittstemperatur_zirkulation():
+    # A und B: Mindesttemperatur 55 °C + 3 K Abfall = 58 °C
+    assert speicher_austrittstemperatur("A: Konventionelle Zirkulation") == 58
+    assert speicher_austrittstemperatur("B: Rohr-an-Rohr") == 58
+
+
+def test_speicher_austrittstemperatur_band():
+    # C: Haltetemperatur des Warmhaltebands
+    assert speicher_austrittstemperatur("C: Warmhalteband") == 55
+    
 
 def test_speichervolumen_erforderlich():
     # 13.33 kWh, 60 °C / 10 °C, f_sto = 1.0

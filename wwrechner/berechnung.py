@@ -6,6 +6,7 @@ from wwrechner.tabellen import (
     AUSSTOSS_15S,
     BEZUGSFLAECHE,
     C_WASSER,
+    DT_ZIRKULATION,
     ETA_HOLZ_WW,
     GEWICHTUNG_HILFSENERGIE,
     HILFSENERGIE_BAND,
@@ -14,6 +15,8 @@ from wwrechner.tabellen import (
     PUMPE,
     SPEICHER_VERLUST_FAKTOR,
     STUTZEN_ZUSCHLAG,
+    T_WARMHALTEBAND,
+    T_ZIRK_MIN,
     TAGE_PRO_JAHR,
     VERLUST_ZIRKULATION,
     WARMHALTEKONZEPTE,
@@ -131,6 +134,14 @@ def ausstosszeit_s(inhalt_l, durchfluss_l_s):
     """Zeit, bis an der Entnahmestelle warmes Wasser kommt, in s (t_em = 2 · V / q)."""
     return 2 * inhalt_l / durchfluss_l_s
 
+
+def speicher_austrittstemperatur(konzept):
+    """θ_sto,out in °C je nach Warmhaltekonzept.
+    Mit Zirkulation (A, B): Mindesttemperatur + Temperaturabfall über die Zirkulation.
+    Mit Warmhalteband (C): Haltetemperatur des Bandes."""
+    if WARMHALTEKONZEPTE[konzept]["pumpe"]:
+        return T_ZIRK_MIN + DT_ZIRKULATION
+    return T_WARMHALTEBAND
 
 # =====================================================================
 # ③ Feinauslegung (Bauprojekt)

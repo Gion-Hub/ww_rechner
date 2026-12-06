@@ -12,8 +12,11 @@ C_WASSER = 1.163  # Wh pro Liter und Kelvin
 KWH_PRO_LITER = 0.058  # kWh/l
 
 # Standard-Temperaturen
-T_WARMWASSER = 60  # °C
-T_KALTWASSER = 10  # °C
+T_WARMWASSER     = 60 # °C
+T_KALTWASSER     = 10 # °C
+T_ZIRK_MIN       = 55  # °C, Mindesttemperatur im Zirkulationskreis (SIA 385/1)
+DT_ZIRKULATION   = 3   # K, Temperaturabfall über die Zirkulation
+T_WARMHALTEBAND  = 55  # °C, Haltetemperatur Warmhalteband
 
 
 # =====================================================================
