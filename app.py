@@ -510,33 +510,38 @@ with tab_fein:
             bild_zeigen(schema_speicher_grob(v_gewaehlt, stutzen_grob, daemmung, q_speicher))
 
     # --- ③.2 Leitungs- und Ausstossverluste ---
-    with abschnitt("③.2", "Warmhalte- und Ausstossverluste"):
+    with abschnitt("③.2", "Warmhalte- und Ausstossverluste",
+                   "Warmhalteverlust des gewählten Konzepts aus ②.3, Ausstossverluste pro Wohnung."):
+        konzept_werte = auswertung_konzepte[konzept_gewaehlt]
         inhalt, bild = mit_bild()
         with inhalt:
-            uebernommen("f2", "① / ②", {
+            uebernommen("f2", "① / ②.3", {
                 "Warmhaltekonzept": konzept_gewaehlt,
+                "Leitungslänge L": f"{konzept_werte['laenge_m']:g} m",
+                "Q_W,hl,ls": f"{konzept_werte['q_warmhaltung']:.2f} kWh/d",
                 "Wohnungen N_WE": f"{wohnungen}",
                 "Personen n_P": f"{personen:.1f}",
-            }, hinweis="Noch offen (Korrektur 3): Die Zirkulation rechnet für alle Konzepte mit 0.12 kWh/(m·d).")
+            })
             ein, erg = eingaben_ergebnisse("f2")
             with ein:
-                e1, e2 = st.columns(2)
-                with e1:
-                    zirk_laenge = st.number_input("Länge Zirkulationsleitung L [m]", min_value=0, max_value=2000,
-                                                  value=50)
-                with e2:
-                    warmhaltung = st.checkbox("Leitungen warm gehalten (Ausstosszeit 10 s)", value=True)
+                warmhaltung = st.checkbox("Leitungen warm gehalten (Ausstosszeit 10 s)", value=True)
             personen_pro_we = personen / wohnungen
-            q_zirk = zirkulationsverlust_kwh(zirk_laenge)
+            q_zirk = konzept_werte["q_warmhaltung"] if warmhaltung else 0
             q_ausstoss = ausstossverlust_kwh(wohnungen, personen_pro_we, warmhaltung)
             with erg:
                 r1, r2 = st.columns(2)
                 r1.metric("Warmhalteverlust Q_W,hl,ls", f"{q_zirk:.2f} kWh/d")
                 r2.metric("Ausstossverlust Q_W,em,ls", f"{q_ausstoss:.2f} kWh/d")
             werte = AUSSTOSS_10S if warmhaltung else AUSSTOSS_15S
+            k = WARMHALTEKONZEPTE[konzept_gewaehlt]
+            if warmhaltung:
+                text_warmhaltung = (f"**Warmhaltung** (aus ②.3, Konzept {konzept_gewaehlt[:1]}): Q_W,hl,ls = L × q_hl "
+                                    f"= {konzept_werte['laenge_m']:g} m × {k['verlust']} kWh/(m·d) "
+                                    f"= **{q_zirk:.2f} kWh/d**")
+            else:
+                text_warmhaltung = "**Warmhaltung:** keine → Q_W,hl,ls = 0"
             rechenweg([
-                f"**Warmhaltung:** Q_W,hl,ls = L × {VERLUST_ZIRKULATION} kWh/(m·d) = {zirk_laenge} × {VERLUST_ZIRKULATION} "
-                f"= **{q_zirk:.2f} kWh/d**",
+                text_warmhaltung,
                 f"**Ausstoss** (Handout 5.1.4, {'10 s' if warmhaltung else '15 s'}), pro Wohnung mit "
                 f"n_P,WE = {personen:.1f} / {wohnungen} = {personen_pro_we:.2f} P:",
                 f"- Dusche: {personen_pro_we:.2f} Entnahmen × {werte['dusche']} kWh",
@@ -545,8 +550,9 @@ with tab_fein:
                 f"- × {wohnungen} Wohnungen = **{q_ausstoss:.2f} kWh/d**",
             ])
         with bild:
-            bild_zeigen(schema_verluste_gebaeude(wohnungen, konzept_gewaehlt, zirk_laenge, q_zirk, q_ausstoss, warmhaltung))
-
+            bild_zeigen(schema_verluste_gebaeude(wohnungen, konzept_gewaehlt, konzept_werte["laenge_m"],
+                                                 q_zirk, q_ausstoss, warmhaltung))
+            
     # --- ③.3 Wärmebedarf gesamt ---
     with abschnitt("③.3", "Täglicher Wärmebedarf der WW-Versorgung",
                    "Was der Wärmeerzeuger pro Tag liefern muss: Nutzwärme plus alle Verluste."):
@@ -611,7 +617,7 @@ with tab_fein:
             bild_zeigen(schema_stundenspitze(stunden_liter, q_spitze, methode))
 
     # --- ③.5 Ladestrategie und Speichervolumen ---
-       with abschnitt("③.5", "Ladestrategie und erforderliches Speichervolumen",
+    with abschnitt("③.5", "Ladestrategie und erforderliches Speichervolumen",
                    "Der Speicher muss die Stundenspitze plus eine Ladung bereithalten. "
                    "Bei Stufenladung kommt eine Reserve für die Ladezeit dazu."):
         t_sto_out = speicher_austrittstemperatur(konzept_gewaehlt)
