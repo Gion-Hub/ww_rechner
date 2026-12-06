@@ -29,7 +29,6 @@ from wwrechner.berechnung import (
     waermebedarf_kwh,
     warmhaltekonzept_auswerten,
     wirkungsgrad_holz,
-    zirkulationsverlust_kwh,
 )
 from wwrechner.datenbank import gruppen_laden, nutzungen_laden, profil_laden, profilnamen_laden
 from wwrechner.diagramme import (
@@ -71,6 +70,7 @@ from wwrechner.oberflaeche import (
     rechenweg,
     spalten_titel,
     stil_laden,
+    uebergabe,
     uebernommen,
 )
 from wwrechner.tabellen import (
@@ -94,7 +94,6 @@ from wwrechner.tabellen import (
     T_KALTWASSER,
     T_WARMWASSER,
     TAGE_PRO_JAHR,
-    VERLUST_ZIRKULATION,
     VERLUSTZAHL_GRENZWERT,
     VERLUSTZAHL_ZIELWERT,
     WARMHALTEKONZEPTE,
@@ -123,8 +122,8 @@ with tab_bedarf:
         "Grobauslegung ② und Feinauslegung ③ übernehmen diese Werte."
     )
 
-    # --- ①.1 Nutzung und Belegung ---
-    with abschnitt("①.1", "Nutzung und Belegung",
+    # --- 1.1 Nutzung und Belegung ---
+    with abschnitt("1.1", "Nutzung und Belegung",
                    "Kennwerte aus der Datenbank (SIA 385/2, Anhang A.3). Bei Wohnen Personen direkt "
                    "oder über die Normbelegung aus der Wohnungsfläche."):
         inhalt, bild = mit_bild()
@@ -187,13 +186,13 @@ with tab_bedarf:
         with bild:
             bild_zeigen(schema_belegung(wohnungen, personen, nutzung["einheit"], anzahl_be, normbelegung_aktiv))
 
-    # --- ①.2 Tagesbedarf ---
-    with abschnitt("①.2", "Tagesbedarf und Wärmebedarf",
+    # --- 1.2 Tagesbedarf ---
+    with abschnitt("1.2", "Tagesbedarf und Wärmebedarf",
                    "Mittelwert plus Sicherheitszuschlag für die Streuung. Ab 10 Einheiten gleicht sich die "
                    "Streuung teilweise aus (Zuschlag geteilt durch √n)."):
         inhalt, bild = mit_bild()
         with inhalt:
-            uebernommen("b2", "①.1", {
+            uebernommen("b2", "1.1", {
                 "Bezugseinheiten n": f"{anzahl_be:g}",
                 "V_W": f"{nutzung['vw_l']:g} l/d",
                 "σ_V": f"{nutzung['sigma_v']:g} l/d",
@@ -230,9 +229,9 @@ with tab_bedarf:
         with bild:
             bild_zeigen(schema_tagesbedarf(anzahl_be, nutzung["vw_l"], bedarf, energie, t_warm, t_kalt))
 
-    # --- ①.3 Tagesprofil ---
-    with abschnitt("①.3", "Tagesprofil", "Verteilung des Tagesbedarfs auf die 24 Stunden."):
-        uebernommen("b3", "①.2", {"Tagesbedarf V_W,d": f"{bedarf:.0f} l/d"})
+    # --- 1.3 Tagesprofil ---
+    with abschnitt("1.3", "Tagesprofil", "Verteilung des Tagesbedarfs auf die 24 Stunden."):
+        uebernommen("b3", "1.2", {"Tagesbedarf V_W,d": f"{bedarf:.0f} l/d"})
         ein, erg = eingaben_ergebnisse("b3")
         with ein:
             profilnamen = profilnamen_laden()
@@ -245,7 +244,7 @@ with tab_bedarf:
             st.metric("Spitzenstunde", f"{stunde:02d}–{stunde + 1:02d} Uhr", f"{liter:.1f} l/h",
                       delta_color="off", delta_arrow="off")
 
-        bild, _ = st.columns([3, 1])
+        bild, _ = st.columns([5, 2], gap="large")
         with bild:
             st.pyplot(tagesprofil_diagramm(stunden_liter))
         tabelle = pd.DataFrame([stunden_liter], index=["Verbrauch [l/h]"], columns=[f"{h:02d}" for h in range(24)])
@@ -270,8 +269,8 @@ with tab_grob:
         "Ergebnis: Systementscheid als Grundlage für die Feinauslegung (③)."
     )
 
-    # --- ②.1 Wärmebedarf grob ---
-    with abschnitt("②.1", "Wärmebedarf grob",
+    # --- 2.1 Wärmebedarf grob ---
+    with abschnitt("2.1", "Wärmebedarf grob",
                    "Grobauslegung mit dem Mittelwert pro Einheit (ohne Streuungszuschlag) und pauschal "
                    "+50 % für Speicher- und Verteilverluste."):
         inhalt, bild = mit_bild()
@@ -301,12 +300,12 @@ with tab_grob:
             bild_zeigen(schema_waermebedarf_grob(anzahl_be, nutzung["einheit"], q_pro_einheit, q_grob, ZUSCHLAG_VERLUSTE_GROB, v_tag))
 
 
-    # --- ②.2 Speicher und Speicherverlust ---
-    with abschnitt("②.2", "Speicher und Speicherverlust",
+    # --- 2.2 Speicher und Speicherverlust ---
+    with abschnitt("2.2", "Speicher und Speicherverlust",
                    "Angenommener Speicher für die Grobauslegung. Der Speicherverlust geht in die Verlustzahl ξ ein."):
         inhalt, bild = mit_bild()
         with inhalt:
-            uebernommen("g2", "②.1", {"Tagesvolumen V_W,d": f"{v_tag:.0f} l/d"},
+            uebernommen("g2", "2.1", {"Tagesvolumen V_W,d": f"{v_tag:.0f} l/d"},
                         hinweis="Startwert Speichervolumen: V_W,d auf 100 l aufgerundet.")
             ein, erg = eingaben_ergebnisse("g2")
             with ein:
@@ -335,13 +334,13 @@ with tab_grob:
             bild_zeigen(schema_speicher_grob(v_grob, stutzen_grob, daemmung, q_sto_grob))
 
 
-    # --- ②.3 Warmhaltekonzepte und Verlustzahl ---
-    with abschnitt("②.3", "Warmhaltekonzepte und Verlustzahl ξ",
+    # --- 2.3 Warmhaltekonzepte und Verlustzahl ---
+    with abschnitt("2.3", "Warmhaltekonzepte und Verlustzahl ξ",
                    "Vergleich A/B/C. Die Verlustzahl ξ = Verluste / Nutzwärme muss ≤ 50 % (Grenzwert) sein, "
                    "Ziel ≤ 40 %."):
         inhalt, bild = mit_bild()
         with inhalt:
-            uebernommen("g3", "① / ②.1 / ②.2", {
+            uebernommen("g3", "① / 2.1 / 2.2", {
                 "Wohnungen N_WE": f"{wohnungen}",
                 "Wärmebedarf Q'W": f"{q_grob:.1f} kWh/d",
                 "Speicherverlust Q'W,sto,ls": f"{q_sto_grob:.2f} kWh/d",
@@ -377,11 +376,12 @@ with tab_grob:
 
             with ergebnisse("g3"):
                 st.dataframe(vergleich.round(2), hide_index=True, width="stretch")
-                konzept_gewaehlt = st.selectbox(
-                    "Gewähltes Warmhaltekonzept (geht in die Feinauslegung ③)", list(WARMHALTEKONZEPTE.keys()),
-                    index=int(vergleich["ξ [%]"].idxmin()),
-                    help="Vorgewählt ist das Konzept mit der kleinsten Verlustzahl",
-                )
+            spalten_titel("✅ Entscheid")
+            konzept_gewaehlt = st.selectbox(
+                "Gewähltes Warmhaltekonzept (geht in die Feinauslegung ③)", list(WARMHALTEKONZEPTE.keys()),
+                index=int(vergleich["ξ [%]"].idxmin()),
+                help="Vorgewählt ist das Konzept mit der kleinsten Verlustzahl",
+            )
 
             k = WARMHALTEKONZEPTE[konzept_gewaehlt]
             r = auswertung_konzepte[konzept_gewaehlt]
@@ -410,8 +410,8 @@ with tab_grob:
             bild_zeigen(schema_warmhaltekonzepte({k: r["xi"] for k, r in auswertung_konzepte.items()}, konzept_gewaehlt))
 
 
-    # --- ②.4 Ausstosszeit ---
-    with abschnitt("②.4", "Ausstosszeit",
+    # --- 2.4 Ausstosszeit ---
+    with abschnitt("2.4", "Ausstosszeit",
                    "Ungünstigste Entnahmestelle: alle nicht warm gehaltenen Leitungsabschnitte bis zur Armatur."):
         inhalt, bild = mit_bild()
         with inhalt:
@@ -461,12 +461,11 @@ with tab_grob:
                             warm_gehalten, armatur, inhalt, t_em, t_max))
 
     # --- Übergabe an ③ ---
-    with st.container(key="ueb_g5"):
-        st.markdown(
-            f":material/arrow_forward: **Weiter an ③ Feinauslegung:**  "
-            f"Warmhaltekonzept **{konzept_gewaehlt}**  ·  n_cp **{stutzen_grob}**  ·  "
-            f"Speicherdämmung **{daemmung}** (Faktor {daemmfaktor})"
-        )
+    uebergabe("③ Feinauslegung", {
+        "Warmhaltekonzept": konzept_gewaehlt,
+        "n_cp": f"{stutzen_grob}",
+        "Speicherdämmung": f"{daemmung} (Faktor {daemmfaktor})",
+    })
 
 
 # =====================================================================
@@ -479,8 +478,8 @@ with tab_fein:
         "Bestimmung von Stundenspitze, Ladestrategie und Speichervolumen mit Nachweis."
     )
 
-    # --- ③.1 Speicher ---
-    with abschnitt("③.1", "Gewählter Speicher und Speicherverlust",
+    # --- 3.1 Speicher ---
+    with abschnitt("3.1", "Gewählter Speicher und Speicherverlust",
                    "Speichertyp und Volumen wählen. Der Verlust wird mit n_cp und Dämmung aus ② gerechnet."):
         inhalt, bild = mit_bild()
         with inhalt:
@@ -504,18 +503,18 @@ with tab_fein:
                 f"**Speicherverlust:** Q_W,sto,ls = ({SPEICHER_VERLUST_FAKTOR} · √V + {STUTZEN_ZUSCHLAG} · (n_cp − 2)) "
                 f"· f_Dämmung = ({SPEICHER_VERLUST_FAKTOR} · √{v_gewaehlt} + {STUTZEN_ZUSCHLAG} · ({stutzen_grob} − 2)) "
                 f"· {daemmfaktor} = **{q_speicher:.2f} kWh/d**",
-                f"**f_sto** = {f_sto} für «{speicherart}» (Abb. 21), wird in ③.5 beim Volumen gebraucht.",
+                f"**f_sto** = {f_sto} für «{speicherart}» (Abb. 21), wird in 3.5 beim Volumen gebraucht.",
             ])
         with bild:
             bild_zeigen(schema_speicher_grob(v_gewaehlt, stutzen_grob, daemmung, q_speicher))
 
-    # --- ③.2 Leitungs- und Ausstossverluste ---
-    with abschnitt("③.2", "Warmhalte- und Ausstossverluste",
-                   "Warmhalteverlust des gewählten Konzepts aus ②.3, Ausstossverluste pro Wohnung."):
+    # --- 3.2 Leitungs- und Ausstossverluste ---
+    with abschnitt("3.2", "Warmhalte- und Ausstossverluste",
+                   "Warmhalteverlust des gewählten Konzepts aus 2.3, Ausstossverluste pro Wohnung."):
         konzept_werte = auswertung_konzepte[konzept_gewaehlt]
         inhalt, bild = mit_bild()
         with inhalt:
-            uebernommen("f2", "① / ②.3", {
+            uebernommen("f2", "① / 2.3", {
                 "Warmhaltekonzept": konzept_gewaehlt,
                 "Leitungslänge L": f"{konzept_werte['laenge_m']:g} m",
                 "Q_W,hl,ls": f"{konzept_werte['q_warmhaltung']:.2f} kWh/d",
@@ -535,7 +534,7 @@ with tab_fein:
             werte = AUSSTOSS_10S if warmhaltung else AUSSTOSS_15S
             k = WARMHALTEKONZEPTE[konzept_gewaehlt]
             if warmhaltung:
-                text_warmhaltung = (f"**Warmhaltung** (aus ②.3, Konzept {konzept_gewaehlt[:1]}): Q_W,hl,ls = L × q_hl "
+                text_warmhaltung = (f"**Warmhaltung** (aus 2.3, Konzept {konzept_gewaehlt[:1]}): Q_W,hl,ls = L × q_hl "
                                     f"= {konzept_werte['laenge_m']:g} m × {k['verlust']} kWh/(m·d) "
                                     f"= **{q_zirk:.2f} kWh/d**")
             else:
@@ -553,13 +552,13 @@ with tab_fein:
             bild_zeigen(schema_verluste_gebaeude(wohnungen, konzept_gewaehlt, konzept_werte["laenge_m"],
                                                  q_zirk, q_ausstoss, warmhaltung))
             
-    # --- ③.3 Wärmebedarf gesamt ---
-    with abschnitt("③.3", "Täglicher Wärmebedarf der WW-Versorgung",
+    # --- 3.3 Wärmebedarf gesamt ---
+    with abschnitt("3.3", "Täglicher Wärmebedarf der WW-Versorgung",
                    "Was der Wärmeerzeuger pro Tag liefern muss: Nutzwärme plus alle Verluste."):
         inhalt, bild = mit_bild()
         with inhalt:
             q_gesamt = waermebedarf_gesamt_kwh(energie, q_speicher, q_zirk, q_ausstoss)
-            uebernommen("f3", "①.2 / ③.1 / ③.2", {
+            uebernommen("f3", "1.2 / 3.1 / 3.2", {
                 "Q_W": f"{energie:.2f}", "Q_W,sto,ls": f"{q_speicher:.2f}",
                 "Q_W,hl,ls": f"{q_zirk:.2f}", "Q_W,em,ls": f"{q_ausstoss:.2f} kWh/d",
             })
@@ -575,8 +574,8 @@ with tab_fein:
         with bild:
             bild_zeigen(schema_waermebilanz(energie, q_speicher, q_zirk, q_ausstoss))
 
-    # --- ③.4 Stundenspitze ---
-    with abschnitt("③.4", "Stundenspitze Q_W,pk", "Grösste Wärmemenge, die in einer Stunde gezapft wird."):
+    # --- 3.4 Stundenspitze ---
+    with abschnitt("3.4", "Stundenspitze Q_W,pk", "Grösste Wärmemenge, die in einer Stunde gezapft wird."):
         inhalt, bild = mit_bild()
         with inhalt:
             uebernommen("f4", "①", {"Q_W": f"{energie:.2f} kWh/d", "Personen n_P": f"{personen:.1f}"})
@@ -616,14 +615,14 @@ with tab_fein:
         with bild:
             bild_zeigen(schema_stundenspitze(stunden_liter, q_spitze, methode))
 
-    # --- ③.5 Ladestrategie und Speichervolumen ---
-    with abschnitt("③.5", "Ladestrategie und erforderliches Speichervolumen",
+    # --- 3.5 Ladestrategie und Speichervolumen ---
+    with abschnitt("3.5", "Ladestrategie und erforderliches Speichervolumen",
                    "Der Speicher muss die Stundenspitze plus eine Ladung bereithalten. "
                    "Bei Stufenladung kommt eine Reserve für die Ladezeit dazu."):
         t_sto_out = speicher_austrittstemperatur(konzept_gewaehlt)
         inhalt, bild = mit_bild()
         with inhalt:
-            uebernommen("f5", "① / ③.1 / ③.3 / ③.4", {
+            uebernommen("f5", "① / 3.1 / 3.3 / 3.4", {
                 "Q_W,pk": f"{q_spitze:.2f} kWh", "Q_W,gen,out": f"{q_gesamt:.2f} kWh/d",
                 "θ_sto,out (aus Konzept ②)": f"{t_sto_out} °C", "θ_c": f"{t_kalt} °C",
                 "f_sto": f"{f_sto}", "gewählt": f"{v_gewaehlt} l",
@@ -654,7 +653,7 @@ with tab_fein:
                 if speicher_genuegt(v_gewaehlt, v_erf):
                     st.success(f"Erforderlich {v_erf:.0f} l ≤ gewählt {v_gewaehlt} l → Nachweis erfüllt")
                 else:
-                    st.error(f"Erforderlich {v_erf:.0f} l > gewählt {v_gewaehlt} l → grösseren Speicher in ③.1 wählen")
+                    st.error(f"Erforderlich {v_erf:.0f} l > gewählt {v_gewaehlt} l → grösseren Speicher in 3.1 wählen")
 
             zeilen = [
                 f"**Bereitschaftsvolumen:** Q_W,sto,cont = Q_W,pk + Q_W,gen,out / n_z = {q_spitze:.2f} + "
@@ -669,11 +668,11 @@ with tab_fein:
         with bild:
             bild_zeigen(schema_speichervolumen(q_spitze, q_gesamt / ladezyklen, q_reserve, f_sto, v_erf, v_gewaehlt))
 
-    # --- ③.6 Kontrolle mit dem Summenlinienverfahren ---
-    with abschnitt("③.6", "Kontrolle mit dem Summenlinienverfahren",
+    # --- 3.6 Kontrolle mit dem Summenlinienverfahren ---
+    with abschnitt("3.6", "Kontrolle mit dem Summenlinienverfahren",
                    "Zapfung (Tagesprofil aus ①) und Ladung Stunde für Stunde aufsummiert. "
                    "Der grösste Abstand der beiden Linien ist der nötige Speicherinhalt."):
-        uebernommen("f6", "① / ③.3 / ③.5", {
+        uebernommen("f6", "① / 3.3 / 3.5", {
             "Tagesprofil": profil_name, "Q_W,gen,out": f"{q_gesamt:.2f} kWh/d",
             "Ladungen": f"{ladezyklen} × {ladezeit} h",
         })
@@ -699,7 +698,7 @@ with tab_fein:
             else:
                 st.warning(f"Gewählter Speicher {v_gewaehlt} l reicht nicht: Ladezeiten verschieben oder grösser wählen")
 
-        bild, _ = st.columns([3, 1])
+        bild, _ = st.columns([5, 2], gap="large")
         with bild:
             st.pyplot(summenlinien_diagramm(zapf_summe, lade_summe, speicherinhalt_kwh(zapf_summe, lade_summe)))
         rechenweg([
@@ -722,8 +721,9 @@ with tab_erzeuger:
         "Vergleicht Wärmeerzeuger über Nutzungsgrad bzw. COP und Endenergie pro Tag und Jahr."
     )
 
-    # --- ④.1 Ladeleistung ---
-    with abschnitt("④.1", "Ladeleistung des Wärmeerzeugers"):
+    # --- 4.1 Ladeleistung ---
+    with abschnitt("4.1", "Ladeleistung des Wärmeerzeugers",
+                   "Leistung, die der Erzeuger braucht, um den Tagesbedarf in den gewählten Ladezeiten zu liefern."):
         inhalt, bild = mit_bild()
         with inhalt:
             uebernommen("e1", "③", {
@@ -740,10 +740,10 @@ with tab_erzeuger:
         with bild:
             bild_zeigen(schema_ladeleistung("Wärme-\nerzeuger", phi_gen, ladezyklen, ladezeit, q_gesamt, v_gewaehlt))
 
-    # --- ④.2 Ladeverlauf ---
-    with abschnitt("④.2", "Ladeverlauf im Speicher (Simulation)",
-                   "Simulation beider Ladeprinzipien mit der Ladeleistung aus ④.1."):
-        uebernommen("e2", "① / ③ / ④.1", {
+    # --- 4.2 Ladeverlauf ---
+    with abschnitt("4.2", "Ladeverlauf im Speicher (Simulation)",
+                   "Simulation beider Ladeprinzipien mit der Ladeleistung aus 4.1."):
+        uebernommen("e2", "① / ③ / 4.1", {
             "Ladeprinzip aus ③": ladeart, "θ_W / θ_c": f"{t_warm} / {t_kalt} °C", "Φ_W,gen": f"{phi_gen:.1f} kW",
         })
         spalten_titel("✏️ Eingaben")
@@ -809,8 +809,9 @@ with tab_erzeuger:
             "**COP** = Gütegrad · T_VL / (T_VL − T_Quelle), T in Kelvin (Gütegrad in tabellen.py).",
         ])
 
-    # --- ④.3 Endenergie ---
-    with abschnitt("④.3", "Nutzungsgrad und Endenergie"):
+    # --- 4.3 Endenergie ---
+    with abschnitt("4.3", "Nutzungsgrad und Endenergie",
+                   "Wie viel Strom bzw. Brennstoff der Erzeuger für den täglichen Wärmebedarf braucht."):
         inhalt, bild = mit_bild()
         with inhalt:
             if erzeuger == "Holzfeuerung":
@@ -826,12 +827,12 @@ with tab_erzeuger:
                 name_eta = "Nutzungsgrad η_per,W"
                 herkunft = "Abb. 22"
             else:
-                uebernommen("e3", "④.2", {f"mittlerer COP ({ladeart})": f"{auswertung[ladeart]['cop_mittel']:.2f}"},
+                uebernommen("e3", "4.2", {f"mittlerer COP ({ladeart})": f"{auswertung[ladeart]['cop_mittel']:.2f}"},
                             hinweis="Es zählt das in ③ gewählte Ladeprinzip.")
                 erg = ergebnisse("e3")
                 eta = auswertung[ladeart]["cop_mittel"]
                 name_eta = f"COP ({ladeart})"
-                herkunft = "Simulation ④.2"
+                herkunft = "Simulation 4.2"
 
             with erg:
                 r1, r2, r3 = st.columns(3)
