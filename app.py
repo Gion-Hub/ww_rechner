@@ -309,7 +309,7 @@ with tab_fein:
     # Berechnung: Verluste mit dem gewählten Speicher, daraus das erforderliche Volumen
     q_zirk = zirkulationsverlust_kwh(zirk_laenge)
     q_ausstoss = ausstossverlust_kwh(wohnungen, personen / wohnungen, warmhaltung)
-    q_speicher = speicherverlust_kwh(v_gewaehlt)
+    q_speicher = speicherverlust_kwh(v_gewaehlt, stutzen_grob, DAEMMUNG_SPEICHER[daemmung])
     q_gesamt = waermebedarf_gesamt_kwh(energie, q_speicher, q_zirk, q_ausstoss)
     q_bereit = bereitschaftsvolumen_kwh(q_spitze, q_gesamt, ladezyklen)
     q_reserve = reserve_ladezeit_kwh(q_gesamt, ladezeit) if ladeart == "Stufenladung" else 0
