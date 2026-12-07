@@ -67,6 +67,8 @@ from wwrechner.summenlinie import (
     summenlinie,
     zapfung_pro_stunde_kwh,)
 
+from wwrechner.bericht import als_csv, stundentabelle
+
 from wwrechner.ladung import ladung_auswerten, ladung_simulieren
 from wwrechner.oberflaeche import (
     abschnitt,
@@ -270,6 +272,13 @@ with tab_bedarf:
             st.pyplot(tagesprofil_diagramm(stunden_liter))
         tabelle = pd.DataFrame([stunden_liter], index=["Verbrauch [l/h]"], columns=[f"{h:02d}" for h in range(24)])
         st.dataframe(tabelle.round(0), width="stretch")
+
+        st.download_button(
+            "Tagesprofil als CSV herunterladen",
+            data=als_csv(stundentabelle(profil, stunden_liter)),
+            file_name=f"tagesprofil_{profil_name}.csv",
+            mime="text/csv",
+        )
         rechenweg([
             "**Stundenwert:** V_h = V_W,d · Anteil_h / 100 (Anteile in % aus dem Tagesprofil)",
             f"**Spitzenstunde:** {stunde:02d}–{stunde + 1:02d} Uhr, {bedarf:.0f} l/d · "
