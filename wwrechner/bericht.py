@@ -13,11 +13,6 @@ def stundentabelle(profil, stunden_liter):
     })
 
 
-if __name__ == "__main__":
-    print(stundentabelle([100 / 24] * 24, [10] * 24))
-
-
-
 def als_csv(tabelle):
     """Wandelt eine Tabelle in CSV-Bytes um (Semikolon, für Excel geeignet)."""
     return tabelle.to_csv(index=False, sep=";").encode("utf-8-sig")
