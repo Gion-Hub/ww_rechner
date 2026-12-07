@@ -256,3 +256,13 @@ def bedarf_mit_streuung(mittelwert, sigma, anzahl):
     if anzahl >= 10:
         return (mittelwert + 2 * sigma / anzahl**0.5) * anzahl
     return (mittelwert + 2 * sigma) * anzahl
+
+
+def profil_normieren(stundenwerte):
+    """Rechnet beliebige Stundenwerte (z.B. Personenanwesenheit 0 bis 1) in Anteile um,
+    die zusammen 100 % ergeben. Sind alle Werte 0, wird gleichmässig verteilt."""
+    summe = sum(stundenwerte)
+    if summe <= 0:
+        return [100 / 24] * 24
+    return [wert / summe * 100 for wert in stundenwerte]
+

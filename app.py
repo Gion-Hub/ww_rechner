@@ -14,6 +14,7 @@ from wwrechner.berechnung import (
     ladeleistung_kw,
     leitungsinhalt_l,
     normbelegung,
+    profil_normieren,
     reserve_ladezeit_kwh,
     speicher_austrittstemperatur,
     speicher_genuegt,
@@ -30,7 +31,13 @@ from wwrechner.berechnung import (
     warmhaltekonzept_auswerten,
     wirkungsgrad_holz,
 )
-from wwrechner.datenbank import gruppen_laden, nutzungen_laden, profil_laden, profilnamen_laden
+from wwrechner.datenbank import (
+    gruppen_laden,
+    nutzungen_laden,
+    nutzungstage_laden,
+    profil_laden,
+    profilnamen_laden,
+)
 from wwrechner.diagramme import (
     ladeverlauf_diagramm,
     speicher_einzeln,
@@ -239,8 +246,19 @@ with tab_bedarf:
         with ein:
             profilnamen = profilnamen_laden()
             profil_name = st.selectbox("Tagesprofil", profilnamen, index=profilnamen.index(nutzung["profil"]))
+            ruhetage, nutzungstage = nutzungstage_laden(profil_name)
+            st.caption(f"{ruhetage} Ruhetage pro Woche · {nutzungstage} Nutzungstage pro Jahr")
+            with st.expander("Profil anpassen"):
+                st.caption("Werte aus der Datenbank, hier änderbar. Die Rechnung normiert sie auf 100 %.")
+                profil_tabelle = st.data_editor(
+                    pd.DataFrame({"Stunde": [f"{h:02d}–{h + 1:02d}" for h in range(24)],
+                                  "Wert": profil_laden(profil_name)}),
+                    hide_index=True, disabled=["Stunde"], key=f"profil_{profil_name}",
+                    column_config={"Wert": st.column_config.NumberColumn(min_value=0.0, step=0.1)},
+                )
 
-        stunden_liter = verbrauch_pro_stunde(bedarf, profil_laden(profil_name))
+        profil = profil_normieren(profil_tabelle["Wert"].fillna(0).tolist())
+        stunden_liter = verbrauch_pro_stunde(bedarf, profil)
         stunde, liter = spitzenstunde(stunden_liter)
 
         with erg:
@@ -736,7 +754,7 @@ with tab_fein:
             ladestart = st.number_input("Start erste Ladung [Uhr]", min_value=0, max_value=23, value=4,
                                         help="Die weiteren Ladungen folgen gleichmässig verteilt über den Tag")
 
-        zapfung = zapfung_pro_stunde_kwh(energie, q_gesamt, profil_laden(profil_name))
+        zapfung = zapfung_pro_stunde_kwh(energie, q_gesamt, profil)
         ladung = ladung_pro_stunde_kwh(q_gesamt, ladeanteile(ladezyklen, ladezeit, ladestart))
         zapf_summe = summenlinie(zapfung)
         lade_summe = summenlinie(ladung)

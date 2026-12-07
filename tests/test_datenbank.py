@@ -4,11 +4,12 @@ import sqlite3
 
 import pytest
 
-from wwrechner.berechnung import bedarf_mit_streuung
+from wwrechner.berechnung import bedarf_mit_streuung, profil_normieren
 from wwrechner.datenbank import (
     datenbank_erstellen,
     gruppen_laden,
     nutzungen_laden,
+    nutzungstage_laden,
     profil_laden,
     profilnamen_laden,
 )
@@ -57,19 +58,44 @@ def test_bedarf_mit_streuung_viele_einheiten():
 
 # --- Tagesprofile ---
 
-def test_drei_profile_vorhanden(tmp_path):
+def test_zwoelf_profile_vorhanden(tmp_path):
     db = tmp_path / "test.db"
     datenbank_erstellen(db)
-    assert profilnamen_laden(db) == ["Wohnen Mo-Fr", "Wohnen Sa-So", "Gleichmässig"]
+    namen = profilnamen_laden(db)
+    assert len(namen) == 12
+    assert namen[:3] == ["Wohnen Mo-Fr", "Wohnen Sa-So", "Gleichmässig"]
+    assert "SIA 2024 6.01 Restaurant" in namen
 
 
-def test_jedes_profil_hat_24_werte_und_100_prozent(tmp_path):
+def test_jedes_profil_hat_24_werte_und_ergibt_normiert_100_prozent(tmp_path):
     db = tmp_path / "test.db"
     datenbank_erstellen(db)
     for name in profilnamen_laden(db):
         werte = profil_laden(name, db)
         assert len(werte) == 24
-        assert round(sum(werte)) == 100
+        assert round(sum(profil_normieren(werte)), 6) == 100
+
+
+def test_restaurantprofil_aus_sia_2024(tmp_path):
+    # SIA 2024 Raumnutzung 6.01: Spitzen 12–13 Uhr und 21–22 Uhr (Wert 1), nachts leer
+    db = tmp_path / "test.db"
+    datenbank_erstellen(db)
+    werte = profil_laden("SIA 2024 6.01 Restaurant", db)
+    assert werte[12] == 1 and werte[21] == 1
+    assert werte[3] == 0
+
+
+def test_hotel_nachts_auf_0_1_gesetzt(tmp_path):
+    db = tmp_path / "test.db"
+    datenbank_erstellen(db)
+    werte = profil_laden("SIA 2024 2.01 Hotelzimmer", db)
+    assert werte[0:6] == [0.1] * 6
+
+
+def test_nutzungstage_buero(tmp_path):
+    db = tmp_path / "test.db"
+    datenbank_erstellen(db)
+    assert nutzungstage_laden("SIA 2024 3.01 Büro", db) == (2, 261)
 
 
 def test_wohnen_verweist_auf_wohnprofil(tmp_path):
@@ -77,6 +103,19 @@ def test_wohnen_verweist_auf_wohnprofil(tmp_path):
     datenbank_erstellen(db)
     wohnen = nutzungen_laden("Wohnen", db)
     assert set(wohnen["profil"]) == {"Wohnen Mo-Fr"}
+
+
+def test_heime_verwenden_hotelprofil(tmp_path):
+    db = tmp_path / "test.db"
+    datenbank_erstellen(db)
+    heime = nutzungen_laden("Heimwesen", db)
+    altersheim = heime[heime["nutzung"] == "Altersheim"].iloc[0]
+    assert altersheim["profil"] == "SIA 2024 2.01 Hotelzimmer"
+
+
+def test_profil_normieren():
+    assert profil_normieren([1, 1, 2] + [0] * 21)[:3] == [25, 25, 50]
+    assert profil_normieren([0] * 24) == [100 / 24] * 24
 
 
 def test_fremdschluessel_verhindert_unbekanntes_profil(tmp_path):

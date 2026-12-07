@@ -1,4 +1,5 @@
-"""SQLite-Datenbank mit den Kennwerten der Nutzungen (SIA 385/2, Anhang A.3) und den Tagesprofilen.
+"""SQLite-Datenbank mit den Kennwerten der Nutzungen (SIA 385/2, Anhang A.3) und den Tagesprofilen
+(Wohnen nach SIA 385/2 Anhang F, übrige Nutzungen als Personenprofil nach SIA 2024).
 
 Die Datenbank wird automatisch aus den CSV-Dateien im Ordner daten/ erstellt:
 beim ersten Start und jedes Mal, wenn eine CSV-Datei geändert wurde.
@@ -27,16 +28,19 @@ def datenbank_erstellen(db_datei=DB_DATEI, csv_datei=CSV_DATEI, profil_csv=PROFI
     verbindung.execute("DROP TABLE IF EXISTS nutzungen")
     verbindung.execute("DROP TABLE IF EXISTS profile")
 
-    # Tabelle 1: Tagesprofile, eine Zeile pro Profil, 24 Spalten für die Stundenanteile in %
+    # Tabelle 1: Tagesprofile, eine Zeile pro Profil, 24 Spalten für die Stundenwerte
+    # (Wohnen: Anteile in %, SIA 2024: Personenanwesenheit 0 bis 1; die Rechnung normiert beides auf 100 %)
     stunden_spalten = ", ".join(f"{s} REAL NOT NULL" for s in STUNDEN)
     verbindung.execute(f"""
         CREATE TABLE profile (
-            name   TEXT PRIMARY KEY,
-            quelle TEXT NOT NULL,
+            name                  TEXT PRIMARY KEY,
+            quelle                TEXT NOT NULL,
+            ruhetage_pro_woche    INTEGER NOT NULL,
+            nutzungstage_pro_jahr INTEGER NOT NULL,
             {stunden_spalten}
         )
     """)
-    platzhalter = ", ".join("?" * (2 + 24))
+    platzhalter = ", ".join("?" * (4 + 24))
     verbindung.executemany(f"INSERT INTO profile VALUES ({platzhalter})", profile.values.tolist())
 
     # Tabelle 2: Nutzungen, jede verweist über 'profil' auf eine Zeile in 'profile' (Fremdschlüssel)
@@ -106,10 +110,20 @@ def profilnamen_laden(db_datei=DB_DATEI):
 
 
 def profil_laden(name, db_datei=DB_DATEI):
-    """Die 24 Stundenanteile [%] eines Profils als Liste."""
+    """Die 24 Stundenwerte eines Profils, so wie sie in der Datenbank stehen (noch nicht auf 100 % normiert)."""
     verbindung = verbinden(db_datei)
     zeile = verbindung.execute(
         f"SELECT {', '.join(STUNDEN)} FROM profile WHERE name = ?", (name,)
     ).fetchone()
     verbindung.close()
     return list(zeile)
+
+
+def nutzungstage_laden(name, db_datei=DB_DATEI):
+    """Ruhetage pro Woche und Nutzungstage pro Jahr eines Profils (SIA 2024)."""
+    verbindung = verbinden(db_datei)
+    zeile = verbindung.execute(
+        "SELECT ruhetage_pro_woche, nutzungstage_pro_jahr FROM profile WHERE name = ?", (name,)
+    ).fetchone()
+    verbindung.close()
+    return zeile[0], zeile[1]
